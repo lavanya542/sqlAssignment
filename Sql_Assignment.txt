@@ -1,0 +1,190 @@
+create database publishingdb;
+use publishingdb;
+CREATE TABLE publishers (
+    pub_id CHAR(4) PRIMARY KEY,
+    pub_name VARCHAR(50),
+    city VARCHAR(30),
+    state VARCHAR(20),
+    country VARCHAR(20)
+);
+INSERT INTO publishers VALUES
+('0736','New Moon Books','Boston','MA','USA'),
+('0877','Binnet & Hardley','Washington','DC','USA'),
+('1389','Algodata Infosystems','London',NULL,'UK');
+CREATE TABLE titles (
+    title_id CHAR(6) PRIMARY KEY,
+    title VARCHAR(100),
+    type VARCHAR(20),
+    pub_id CHAR(4),
+    price DECIMAL(6,2),
+    sales INT,
+    royalty INT,
+    pubdate DATE,
+    FOREIGN KEY (pub_id) REFERENCES publishers(pub_id)
+);
+INSERT INTO titles VALUES
+('BU1111','Business Strategy','business','0736',20.00,15000,15,'2021-06-15'),
+('BU2222','Psychology of Mind','psychology','0877',18.00,8000,18,'2019-03-10'),
+('MC2222','Modern Computing','technology','0736',25.00,12000,22,'2020-11-01'),
+('PS3333','Stress Management','psychology','1389',NULL,4000,10,'1995-05-20'),
+('UN4444','Future Skills',NULL,'0877',12.00,6000,20,'1991-08-18');
+CREATE TABLE authors (
+    author_id CHAR(5) PRIMARY KEY,
+    first_name VARCHAR(30),
+    last_name VARCHAR(30),
+    city VARCHAR(30),
+    state VARCHAR(20)
+);
+INSERT INTO authors VALUES
+('A001','Sam','Thomas','Menlo Park','CA'),
+('A002','Susan','Hill','Menlo Park','CA'),
+('A003','Dean','Martin','Boston','MA'),
+('A004','Sara','Jones','Chicago','IL'),
+('A005','Steve','Brown','Boston','MA');
+
+CREATE TABLE title_author (
+    title_id CHAR(6),
+    author_id CHAR(5),
+    author_order INT,
+    royaltyshare INT,
+    PRIMARY KEY (title_id, author_id),
+    FOREIGN KEY (title_id) REFERENCES titles(title_id),
+    FOREIGN KEY (author_id) REFERENCES authors(author_id)
+);
+
+INSERT INTO title_author VALUES
+('BU1111','A001',1,60),
+('BU1111','A002',2,40),
+('BU2222','A003',1,100),
+('MC2222','A001',1,70),
+('MC2222','A004',2,30),
+('UN4444','A005',1,100);
+CREATE TABLE products (
+    product_id INT PRIMARY KEY,
+    product_name VARCHAR(50),
+    price DECIMAL(10,4)
+);
+
+
+INSERT INTO products VALUES
+(1,'Laptop',50000),
+(2,'Book',500),
+(3,'Phone',20000);
+
+alter table  products add taxrate int ;
+
+update  products set taxrate=12;
+
+
+select * from products;
+select * from titles;
+
+select title from titles where title like '%s' or title like '%t';
+
+select title from titles where type='business' or type='psychology' or type is null;
+
+select title from titles where sales>=5000 and royalty<20;
+
+select * from publishers p inner join titles t on p.pub_id =t.pub_id where p.pub_id=0736 order by t.sales;
+
+select max(t.royalty)-min(t.royalty) from publishers p inner join titles t on p.pub_id=t.pub_id where p.pub_id=0877;
+
+select author_id,count(*) from title_author group by author_id;
+
+select title_id ,count(*) from title_author group by title_id;
+
+select avg(royaltyshare) from title_author group by author_order having author_order=1;
+
+select title from titles where sales between 10000 and 20000 order by price;
+
+select 'menlo park',count(*) from authors where city='menlo park';
+
+select state,count(*) from authors group by state order by state;
+
+select state from authors   group by state having count( CASE WHEN first_name LIKE 's%' THEN 1 ELSE NULL END)>2;
+
+select month(pubdate),count(*) from titles group by month(pubdate);
+
+select t.title ,p.pub_name from titles t inner join publishers p on t.pub_id=p.pub_id where p.country='usa';
+
+select p.pub_name,avg(t.price) from publishers p inner join titles t on p.pub_id=t.pub_id group by p.pub_name ;
+
+select a.city,count(*) from title_author t inner join authors a on t.author_id=a.author_id group by a.city;
+
+select a.first_name ,t.title from authors a left join title_author ta on a.author_id=ta.author_id inner join titles t on ta.title_id =t.title_id;
+
+select p.city,max(price) from publishers p inner join titles t on p.pub_id=t.pub_id group by p.city;
+
+select t.title from title_author ta inner join titles t on ta.title_id =t.title_id inner join authors a on a.author_id =ta.author_id where a.city='menlo park';
+
+select p.pub_name from publishers p inner join titles t on p.pub_id =t.pub_id where year(t.pubdate)=1991;
+
+select t.title from titles t inner join publishers p on p.pub_id =t.pub_id where p.city<>'usa';
+
+select t.title from titles t inner join publishers p on p.pub_id=t.pub_id where p.city='usa' or t.price<5;
+
+CREATE VIEW vw_TitleDetails
+AS
+SELECT
+    t.title,
+    p.pub_name AS publisher,
+    YEAR(t.pubdate) AS publish_year,
+    ISNULL(t.price, 0) AS price,
+    ISNULL(t.type, 'Unknown') AS type
+FROM titles t
+INNER JOIN publishers p
+    ON t.pub_id = p.pub_id;
+
+select * from titledetails;
+
+SELECT DISTINCT p.pub_name
+FROM publishers p
+INNER JOIN titles t
+    ON p.pub_id = t.pub_id
+INNER JOIN title_author ta
+    ON t.title_id = ta.title_id
+WHERE ta.author_id IN (
+    SELECT author_id
+    FROM title_author
+    GROUP BY author_id
+    HAVING COUNT(title_id) > 2
+);
+
+DELETE ta
+FROM title_author ta
+INNER JOIN authors a
+    ON ta.author_id = a.author_id
+WHERE a.first_name = 'Dean';
+
+UPDATE titles
+SET price = (
+    SELECT price
+    FROM titles
+    WHERE title_id = 'MC2222'
+)
+WHERE title_id = 'BU1111';
+
+SELECT title, pubdate
+FROM titles
+WHERE pubdate >= DATEADD(YEAR, -25, GETDATE());
+
+SELECT title
+FROM titles
+WHERE pub_id IN (
+    SELECT DISTINCT pub_id
+    FROM titles
+    WHERE YEAR(pubdate) = 2021
+);
+
+CREATE VIEW vw_PublisherBookCount
+AS
+SELECT
+    p.pub_name,
+    p.city,
+    COUNT(t.title_id) AS no_of_books
+FROM publishers p
+LEFT JOIN titles t
+    ON p.pub_id = t.pub_id
+GROUP BY p.pub_name, p.city;
+
+
